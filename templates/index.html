@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartFlow — Análisis Vehicular</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #F7F7F5;
+      --surface:   #FFFFFF;
+      --border:    #E4E4DF;
+      --text:      #1A1A18;
+      --muted:     #8A8A82;
+      --accent:    #2563EB;
+      --accent-lt: #EFF4FF;
+      --green:     #16A34A;
+      --green-lt:  #F0FDF4;
+      --red:       #DC2626;
+      --red-lt:    #FEF2F2;
+      --radius:    12px;
+      --shadow:    0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.04);
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 36px 24px 64px;
+    }
+
+    header { text-align: center; margin-bottom: 36px; }
+
+    .logo {
+      display: inline-flex; align-items: center; gap: 10px; margin-bottom: 10px;
+    }
+
+    .logo-icon {
+      width: 34px; height: 34px; background: var(--accent);
+      border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    }
+
+    .logo-icon svg { width: 18px; height: 18px; }
+    .logo-text { font-size: 20px; font-weight: 600; letter-spacing: -0.4px; }
+    .logo-text span { color: var(--accent); }
+    header p { font-size: 13px; color: var(--muted); }
+
+    /* ── Upload card ── */
+    #upload-screen {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      width: 100%; max-width: 480px; padding: 32px;
+    }
+
+    .drop-zone {
+      border: 1.5px dashed var(--border); border-radius: 10px;
+      padding: 44px 24px; text-align: center; cursor: pointer;
+      transition: border-color .2s, background .2s; position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent); background: var(--accent-lt);
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+
+    .drop-icon {
+      width: 44px; height: 44px; margin: 0 auto 14px;
+      background: var(--accent-lt); border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .drop-icon svg { width: 22px; height: 22px; color: var(--accent); }
+    .drop-zone h3 { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+    .drop-zone p  { font-size: 13px; color: var(--muted); }
+
+    .file-name {
+      margin-top: 12px; font-size: 13px;
+      font-family: 'DM Mono', monospace; color: var(--accent); font-weight: 500;
+    }
+
+    /* ── Lane count field ── */
+    .lane-field {
+      margin-top: 20px; padding: 16px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    }
+
+    .lane-label {
+      display: block; font-size: 13px; font-weight: 500; margin-bottom: 10px;
+      color: var(--text);
+    }
+
+    .lane-controls {
+      display: flex; align-items: center; gap: 10px;
+    }
+
+    .lane-controls input[type="number"] {
+      width: 72px; padding: 9px 10px; text-align: center;
+      border: 1.5px solid var(--border); border-radius: 8px;
+      font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500;
+      color: var(--text); background: var(--surface);
+      outline: none; transition: border-color .2s;
+      -moz-appearance: textfield;
+    }
+
+    .lane-controls input[type="number"]::-webkit-inner-spin-button,
+    .lane-controls input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+    .lane-controls input[type="number"]:focus { border-color: var(--accent); }
+
+    .lane-step {
+      width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+      border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface);
+      font-size: 18px; font-weight: 400; cursor: pointer; color: var(--text);
+      transition: border-color .2s, background .2s; user-select: none;
+    }
+
+    .lane-step:hover { border-color: var(--accent); background: var(--accent-lt); color: var(--accent); }
+
+    .lane-badge {
+      margin-left: 6px; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 500;
+      background: var(--accent-lt); color: var(--accent); border: 1px solid #BFDBFE;
+      transition: background .3s, color .3s, border-color .3s;
+    }
+
+    .lane-badge.local  { background: #F0FDF4; color: #16A34A; border-color: #BBF7D0; }
+    .lane-badge.principal { background: #EFF4FF; color: var(--accent); border-color: #BFDBFE; }
+    .lane-badge.avenida   { background: #FEF3C7; color: #D97706; border-color: #FDE68A; }
+
+    .lane-hint { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+
+    .field-error {
+      display: none; margin-top: 7px; font-size: 12px; font-weight: 500;
+      color: var(--red); background: var(--red-lt);
+      border: 1px solid #FECACA; border-radius: 7px;
+      padding: 7px 11px; align-items: center; gap: 6px;
+    }
+    .field-error.visible { display: flex; }
+    .field-error svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+    /* ── Via info fields ── */
+    .via-fields {
+      display: flex; flex-direction: column; gap: 12px; margin-top: 20px;
+    }
+
+    .form-field { display: flex; flex-direction: column; gap: 5px; }
+
+    .form-field label {
+      font-size: 13px; font-weight: 500; color: var(--text);
+    }
+
+    .form-field input[type="text"],
+    .form-field input[type="datetime-local"],
+    .form-field select {
+      width: 100%; padding: 10px 12px;
+      border: 1.5px solid var(--border); border-radius: 8px;
+      font-family: 'DM Sans', sans-serif; font-size: 13.5px;
+      color: var(--text); background: var(--surface);
+      outline: none; transition: border-color .2s;
+      -webkit-appearance: none; appearance: none;
+    }
+
+    .form-field input:focus,
+    .form-field select:focus { border-color: var(--accent); }
+
+    .form-field input::placeholder { color: var(--muted); }
+
+    .form-field select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238A8A82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 36px;
+      cursor: pointer;
+    }
+
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; margin-top: 16px; padding: 13px;
+      background: var(--accent); color: #fff; border: none; border-radius: 9px;
+      font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+      cursor: pointer; transition: opacity .2s, transform .1s;
+    }
+
+    .btn:hover:not(:disabled) { opacity: .88; }
+    .btn:active:not(:disabled) { transform: scale(.99); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    /* ── Processing screen — 2 cols ── */
+    #processing-screen {
+      display: none; width: 100%; max-width: 980px;
+      gap: 20px; grid-template-columns: 1fr 300px; align-items: start;
+    }
+
+    #processing-screen.visible { display: grid; }
+
+    /* Video panel */
+    .video-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 13px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500;
+    }
+
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--border);
+      flex-shrink: 0;
+    }
+
+    .dot.processing { background: var(--accent); animation: pulse 1.2s ease infinite; }
+    .dot.done       { background: var(--green); animation: none; }
+    .dot.error      { background: var(--red); animation: none; }
+
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+
+    #video-preview {
+      width: 100%; display: block; background: #0F0F0F;
+      max-height: 400px; object-fit: contain;
+    }
+
+    .video-footer {
+      padding: 11px 18px; display: flex; justify-content: space-between;
+      font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace;
+    }
+
+    /* Conteo panel */
+    .conteo-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+    }
+
+    .clase-row { padding: 15px 18px; border-bottom: 1px solid var(--border); }
+    .clase-row:last-of-type { border-bottom: none; }
+
+    .clase-info {
+      display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px;
+    }
+
+    .clase-name {
+      font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px;
+    }
+
+    .clase-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    .clase-count {
+      font-size: 22px; font-weight: 600;
+      font-family: 'DM Mono', monospace; transition: all .3s;
+    }
+
+    .bar-wrap { height: 4px; background: var(--border); border-radius: 99px; overflow: hidden; }
+
+    .bar-fill { height: 100%; border-radius: 99px; transition: width .5s ease; width: 0%; }
+
+    .total-row {
+      padding: 15px 18px; background: var(--bg); border-top: 1px solid var(--border);
+    }
+
+    .total-label {
+      font-size: 11px; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px;
+    }
+
+    .total-count {
+      font-size: 30px; font-weight: 600;
+      font-family: 'DM Mono', monospace; color: var(--accent); transition: all .3s;
+    }
+
+    .progress-section { padding: 13px 18px; border-top: 1px solid var(--border); }
+
+    .progress-label {
+      display: flex; justify-content: space-between;
+      font-size: 12px; color: var(--muted); margin-bottom: 7px;
+      font-family: 'DM Mono', monospace;
+    }
+
+    .progress-bar-wrap {
+      height: 3px; background: var(--border); border-radius: 99px; overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%; background: var(--accent); border-radius: 99px; width: 0%;
+      animation: indeterminate 1.4s ease infinite;
+    }
+
+    @keyframes indeterminate {
+      0%   { width: 0%;  margin-left: 0%; }
+      50%  { width: 55%; margin-left: 20%; }
+      100% { width: 0%;  margin-left: 100%; }
+    }
+
+    .progress-bar.done { animation: none; width: 100%; background: var(--green); }
+
+    /* Result */
+    .result-section {
+      display: none; padding: 13px 18px;
+      border-top: 1px solid var(--border); flex-direction: column; gap: 9px;
+    }
+
+    .result-section.visible { display: flex; }
+
+    .result-badge {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 12px; border-radius: 8px; font-size: 12px; font-weight: 500;
+    }
+
+    .result-badge.success { background: var(--green-lt); color: var(--green); border: 1px solid #BBF7D0; }
+    .result-badge.error   { background: var(--red-lt);   color: var(--red);   border: 1px solid #FECACA; }
+    .result-badge svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+    .dl-btn {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 13px; border-radius: 8px; border: 1.5px solid var(--border);
+      text-decoration: none; color: var(--text); font-size: 13px; font-weight: 500;
+      transition: border-color .2s, background .2s;
+    }
+
+    .dl-btn:hover { border-color: var(--accent); background: var(--accent-lt); }
+
+    .dl-ico {
+      width: 28px; height: 28px; border-radius: 6px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    .dl-ico svg { width: 14px; height: 14px; }
+    .pdf-ico  { background: #FEE2E2; color: #DC2626; }
+    .xlsx-ico { background: #DCFCE7; color: #16A34A; }
+    .dl-btn small { font-size: 11px; color: var(--muted); font-weight: 400; display: block; }
+
+    .reset-link {
+      font-size: 12px; color: var(--muted); text-align: center;
+      cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+    }
+
+    .reset-link:hover { color: var(--text); }
+
+    footer { margin-top: 40px; font-size: 12px; color: var(--muted); text-align: center; }
+
+    /* ════════════════════════════════
+       BOTÓN "¿CÓMO FUNCIONA?" HEADER
+       ════════════════════════════════ */
+    .info-btn {
+      display: inline-flex; align-items: center; gap: 7px; margin-top: 12px;
+      padding: 8px 18px; border: none; border-radius: 99px;
+      background: var(--accent); color: #fff;
+      font-family: 'DM Sans', sans-serif; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: opacity .2s, transform .1s;
+      box-shadow: 0 2px 8px rgba(37,99,235,.35);
+    }
+    .info-btn:hover  { opacity: .88; }
+    .info-btn:active { transform: scale(.97); }
+    .info-btn svg { width: 13px; height: 13px; }
+
+    /* ════════════════════════════════
+       PANTALLA DE INFORMACIÓN
+       ════════════════════════════════ */
+    #info-screen {
+      display: none; width: 100%; max-width: 880px; padding-bottom: 40px;
+    }
+    #info-screen.visible { display: block; }
+
+    .info-topbar {
+      display: flex; align-items: center; gap: 14px; margin-bottom: 40px;
+    }
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border: 1.5px solid var(--border); border-radius: 8px;
+      background: var(--surface); color: var(--text); font-family: 'DM Sans', sans-serif;
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      transition: border-color .2s, color .2s;
+    }
+    .back-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .back-btn svg { width: 14px; height: 14px; }
+    .info-page-title { font-size: 22px; font-weight: 600; letter-spacing: -.3px; }
+    .info-page-title span { color: var(--accent); }
+
+    /* Secciones */
+    .info-block { margin-bottom: 52px; }
+    .info-block-tag {
+      font-size: 10.5px; font-weight: 600; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+    }
+    .info-block-title {
+      font-size: 19px; font-weight: 600; margin-bottom: 20px;
+    }
+
+    /* ── 1. Tipos de vía ── */
+    .via-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+
+    .via-card {
+      background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: var(--radius); padding: 26px 22px;
+      box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 18px;
+    }
+    .via-card-head { display: flex; align-items: center; gap: 14px; }
+    .via-card-icon {
+      width: 46px; height: 46px; border-radius: 11px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .via-card-icon svg { width: 22px; height: 22px; }
+    .via-card-name { font-size: 16px; font-weight: 600; }
+    .via-card-sub  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .via-card-meta {
+      display: flex; flex-direction: column; gap: 6px;
+      padding: 14px; border-radius: 9px; background: var(--bg);
+    }
+    .via-meta-row { display: flex; justify-content: space-between; font-size: 12.5px; }
+    .via-meta-row span:first-child { color: var(--muted); }
+    .via-meta-row span:last-child  { font-weight: 600; }
+
+    .via-thresholds { display: flex; flex-direction: column; gap: 6px; }
+    .via-threshold {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; border-radius: 8px; font-size: 12.5px;
+    }
+    .via-threshold .t-label { font-weight: 700; }
+    .via-threshold .t-range { font-weight: 500; }
+    .t-bajo     { background: #F0FDF4; color: #15803D; }
+    .t-moderado { background: #FFFBEB; color: #B45309; }
+    .t-alto     { background: #FEF2F2; color: #B91C1C; }
+
+    /* ── 2. Niveles ── */
+    .levels-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+
+    .level-card {
+      border-radius: var(--radius); padding: 30px 24px; box-shadow: var(--shadow);
+    }
+    .level-card-icon {
+      width: 44px; height: 44px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center; margin-bottom: 16px;
+    }
+    .level-card-icon svg { width: 20px; height: 20px; }
+    .level-name  { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .level-desc  { font-size: 13.5px; line-height: 1.65; }
+
+    .lc-bajo     { background: #F0FDF4; border: 1.5px solid #BBF7D0; }
+    .lc-bajo .level-name { color: #15803D; }
+    .lc-bajo .level-desc { color: #166534; }
+    .lc-bajo .level-card-icon { background: #DCFCE7; color: #16A34A; }
+
+    .lc-mod      { background: #FFFBEB; border: 1.5px solid #FDE68A; }
+    .lc-mod .level-name { color: #B45309; }
+    .lc-mod .level-desc { color: #92400E; }
+    .lc-mod .level-card-icon { background: #FEF3C7; color: #D97706; }
+
+    .lc-alto     { background: #FEF2F2; border: 1.5px solid #FECACA; }
+    .lc-alto .level-name { color: #B91C1C; }
+    .lc-alto .level-desc { color: #991B1B; }
+    .lc-alto .level-card-icon { background: #FEE2E2; color: #DC2626; }
+
+    /* ── 3. IOV ── */
+    .iov-layout { display: grid; grid-template-columns: 1fr 280px; gap: 20px; align-items: start; }
+
+    .iov-desc {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 28px; box-shadow: var(--shadow);
+    }
+    .iov-desc h4 { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+    .iov-desc p  { font-size: 13.5px; line-height: 1.7; color: var(--text); margin-bottom: 12px; }
+    .iov-desc p:last-child { margin-bottom: 0; }
+    .iov-formula {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 9px 14px; background: var(--accent-lt); border-radius: 8px;
+      font-family: 'DM Mono', monospace; font-size: 12.5px; color: var(--accent);
+      font-weight: 500; margin: 10px 0;
+    }
+
+    .iov-table-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
+    }
+    .iov-table-head {
+      padding: 13px 18px; background: var(--accent); color: white;
+      font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase;
+    }
+    .iov-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 13px 18px; border-bottom: 1px solid var(--border); font-size: 13.5px;
+    }
+    .iov-row:last-child { border-bottom: none; }
+    .iov-class { display: flex; align-items: center; gap: 8px; }
+    .iov-dot   { width: 8px; height: 8px; border-radius: 50%; }
+    .iov-peso  { font-weight: 700; font-family: 'DM Mono', monospace; font-size: 15px; }
+
+    /* ── 4. Predicción ── */
+    .pred-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+    .pred-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 28px; box-shadow: var(--shadow);
+    }
+    .pred-card h4 { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+    .pred-card p  { font-size: 13.5px; line-height: 1.7; color: var(--text); }
+
+    .pred-warn {
+      border-radius: var(--radius); padding: 28px;
+      background: #FFFBEB; border: 1.5px solid #FDE68A; box-shadow: var(--shadow);
+    }
+    .pred-warn h4 { font-size: 15px; font-weight: 600; margin-bottom: 10px; color: #B45309; }
+    .pred-warn p  { font-size: 13.5px; line-height: 1.7; color: #92400E; }
+
+    /* ── 5. Pasos ── */
+    .steps-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; }
+
+    .step-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 24px 16px 20px; text-align: center;
+      box-shadow: var(--shadow);
+    }
+    .step-num {
+      width: 32px; height: 32px; background: var(--accent); color: white;
+      border-radius: 50%; font-size: 14px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; margin: 0 auto 14px;
+    }
+    .step-ico {
+      width: 46px; height: 46px; background: var(--accent-lt); border-radius: 10px;
+      display: flex; align-items: center; justify-content: center; margin: 0 auto 14px;
+    }
+    .step-ico svg { width: 20px; height: 20px; color: var(--accent); }
+    .step-card h4 { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .step-card p  { font-size: 12px; color: var(--muted); line-height: 1.55; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 17l4-8 4 4 4-6 4 10"/>
+          <circle cx="19" cy="5" r="2" fill="white" stroke="none"/>
+        </svg>
+      </div>
+      <span class="logo-text">Smart<span>Flow</span></span>
+    </div>
+    <p>Análisis vehicular automatizado con YOLOv8</p>
+    <button class="info-btn" onclick="showInfo()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+      </svg>
+      ¿Cómo funciona?
+    </button>
+  </header>
+
+  <!-- Pantalla inicial -->
+  <div id="upload-screen">
+    <div class="drop-zone" id="drop-zone">
+      <input type="file" id="file-input" accept=".mp4,.avi,.mov,.mkv" />
+      <div class="drop-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2"/>
+          <path d="M8 21h8M12 17v4"/>
+          <path d="M10 10l2-2 2 2M12 8v5"/>
+        </svg>
+      </div>
+      <h3>Sube tu video</h3>
+      <p>Arrastra aquí o haz clic para seleccionar<br/>MP4 · AVI · MOV · MKV — máx. 500 MB</p>
+      <div class="file-name" id="file-name"></div>
+    </div>
+
+    <!-- Datos de identificación de la vía -->
+    <div class="via-fields">
+      <div class="form-field">
+        <label for="nombre-via">Nombre de la vía</label>
+        <input type="text" id="nombre-via" placeholder="Ej: Av. El Dorado, Calle 80, Carrera 7..."
+               oninput="checkFormReady()" />
+      </div>
+      <div class="form-field">
+        <label for="localidad">Localidad</label>
+        <select id="localidad" onchange="checkFormReady()">
+          <option value="">Seleccionar localidad...</option>
+          <option>Usaquén</option>
+          <option>Chapinero</option>
+          <option>Santa Fe</option>
+          <option>San Cristóbal</option>
+          <option>Usme</option>
+          <option>Tunjuelito</option>
+          <option>Bosa</option>
+          <option>Kennedy</option>
+          <option>Fontibón</option>
+          <option>Engativá</option>
+          <option>Suba</option>
+          <option>Barrios Unidos</option>
+          <option>Teusaquillo</option>
+          <option>Los Mártires</option>
+          <option>Antonio Nariño</option>
+          <option>Puente Aranda</option>
+          <option>La Candelaria</option>
+          <option>Rafael Uribe Uribe</option>
+          <option>Ciudad Bolívar</option>
+          <option>Sumapaz</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="fecha-hora">Fecha y hora del video</label>
+        <input type="datetime-local" id="fecha-hora" onchange="validateFecha()" />
+        <div class="field-error" id="fecha-error">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          La fecha y hora no puede ser futura.
+        </div>
+      </div>
+    </div>
+
+    <!-- Número de carriles -->
+    <div class="lane-field">
+      <label class="lane-label">Número de carriles de la vía</label>
+      <div class="lane-controls">
+        <button type="button" class="lane-step" onclick="changeLanes(-1)">−</button>
+        <input type="number" id="num-carriles" min="1" max="5" value="2" oninput="updateLaneBadge()" />
+        <button type="button" class="lane-step" onclick="changeLanes(1)">+</button>
+        <span class="lane-badge principal" id="lane-badge">Vía principal</span>
+      </div>
+      <div class="field-error" id="lane-error">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        El número de carriles debe estar entre 1 y 5 (máximo en Bogotá).
+      </div>
+      <div class="lane-hint">Cada carril ≈ 3.25 m · 1–2 calle local · 3–4 vía principal · 5 avenida · máx. 5</div>
+    </div>
+
+    <button class="btn" id="analyze-btn" disabled onclick="startAnalysis()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="5 3 19 12 5 21 5 3"/>
+      </svg>
+      Analizar video
+    </button>
+  </div>
+
+  <!-- Pantalla de procesamiento -->
+  <div id="processing-screen">
+
+    <!-- Izquierda: video -->
+    <div class="video-panel">
+      <div class="panel-header">
+        <div class="dot processing" id="status-dot"></div>
+        <span id="panel-status">Analizando video...</span>
+        <span style="margin-left:auto;font-family:'DM Mono',monospace;color:var(--muted);font-size:12px" id="elapsed-txt">0s</span>
+      </div>
+      <img id="video-preview" src="" alt="Stream de detección" style="width:100%;display:block;background:#0F0F0F;max-height:400px;object-fit:contain;min-height:200px;" />
+      <div class="video-footer">
+        <span id="video-filename">—</span>
+        <span id="status-msg-small">Procesando frames...</span>
+      </div>
+    </div>
+
+    <!-- Derecha: conteo -->
+    <div class="conteo-panel">
+      <div class="panel-header">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
+        </svg>
+        Conteo en vivo
+      </div>
+
+      <div class="clase-row">
+        <div class="clase-info">
+          <span class="clase-name"><span class="clase-dot" style="background:#3B82F6"></span>Car</span>
+          <span class="clase-count" id="cnt-car">0</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" id="bar-car" style="background:#3B82F6"></div></div>
+      </div>
+
+      <div class="clase-row">
+        <div class="clase-info">
+          <span class="clase-name"><span class="clase-dot" style="background:#F59E0B"></span>Motorcycle</span>
+          <span class="clase-count" id="cnt-motorcycle">0</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" id="bar-motorcycle" style="background:#F59E0B"></div></div>
+      </div>
+
+      <div class="clase-row">
+        <div class="clase-info">
+          <span class="clase-name"><span class="clase-dot" style="background:#10B981"></span>Truck</span>
+          <span class="clase-count" id="cnt-truck">0</span>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" id="bar-truck" style="background:#10B981"></div></div>
+      </div>
+
+      <div class="total-row">
+        <div class="total-label">Total detectados</div>
+        <div class="total-count" id="cnt-total">0</div>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-label">
+          <span id="progress-label-txt">Procesando</span>
+          <span id="progress-eta">—</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+      </div>
+
+      <div class="result-section" id="result-section">
+        <div class="result-badge success" id="result-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+          <span id="result-msg">Análisis completado</span>
+        </div>
+
+        <a class="dl-btn" id="dl-pdf" href="#">
+          <div class="dl-ico pdf-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/>
+            </svg>
+          </div>
+          <div>Reporte PDF <small>Análisis completo</small></div>
+        </a>
+
+        <a class="dl-btn" id="dl-excel" href="#">
+          <div class="dl-ico xlsx-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>
+            </svg>
+          </div>
+          <div>Datos Excel <small>Conteo por segundo</small></div>
+        </a>
+
+        <span class="reset-link" onclick="resetUI()">Analizar otro video</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       PANTALLA: ¿CÓMO FUNCIONA?
+       ══════════════════════════════════════════════ -->
+  <div id="info-screen">
+
+    <div class="info-topbar">
+      <button class="back-btn" onclick="hideInfo()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        Volver
+      </button>
+      <div class="info-page-title">Guía de <span>SmartFlow</span></div>
+    </div>
+
+    <!-- ① TIPOS DE VÍA -->
+    <div class="info-block">
+      <div class="info-block-tag">Sección 1</div>
+      <div class="info-block-title">Tipos de vía reconocidos</div>
+      <div class="via-grid">
+
+        <!-- Calle local -->
+        <div class="via-card">
+          <div class="via-card-head">
+            <div class="via-card-icon" style="background:#F0FDF4;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="18" rx="2"/>
+                <line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="3 3"/>
+              </svg>
+            </div>
+            <div>
+              <div class="via-card-name">Calle local</div>
+              <div class="via-card-sub">1 – 2 carriles</div>
+            </div>
+          </div>
+          <div class="via-card-meta">
+            <div class="via-meta-row"><span>Carriles</span><span>1 – 2</span></div>
+            <div class="via-meta-row"><span>Ancho estimado</span><span>3.25 – 6.5 m</span></div>
+            <div class="via-meta-row"><span>Uso típico</span><span>Barrios, zonas residenciales</span></div>
+          </div>
+          <div class="via-thresholds">
+            <div class="via-threshold t-bajo">
+              <span class="t-label">BAJO</span>
+              <span class="t-range">0 – 7 vehículos</span>
+            </div>
+            <div class="via-threshold t-moderado">
+              <span class="t-label">MODERADO</span>
+              <span class="t-range">8 – 19 vehículos</span>
+            </div>
+            <div class="via-threshold t-alto">
+              <span class="t-label">ALTO</span>
+              <span class="t-range">20 o más vehículos</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vía principal -->
+        <div class="via-card">
+          <div class="via-card-head">
+            <div class="via-card-icon" style="background:#EFF4FF;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="18" rx="2"/>
+                <line x1="8"  y1="3" x2="8"  y2="21" stroke-dasharray="3 3"/>
+                <line x1="16" y1="3" x2="16" y2="21" stroke-dasharray="3 3"/>
+              </svg>
+            </div>
+            <div>
+              <div class="via-card-name">Vía principal</div>
+              <div class="via-card-sub">3 – 4 carriles</div>
+            </div>
+          </div>
+          <div class="via-card-meta">
+            <div class="via-meta-row"><span>Carriles</span><span>3 – 4</span></div>
+            <div class="via-meta-row"><span>Ancho estimado</span><span>9.75 – 13 m</span></div>
+            <div class="via-meta-row"><span>Uso típico</span><span>Arterias urbanas, corredores</span></div>
+          </div>
+          <div class="via-thresholds">
+            <div class="via-threshold t-bajo">
+              <span class="t-label">BAJO</span>
+              <span class="t-range">0 – 24 vehículos</span>
+            </div>
+            <div class="via-threshold t-moderado">
+              <span class="t-label">MODERADO</span>
+              <span class="t-range">25 – 54 vehículos</span>
+            </div>
+            <div class="via-threshold t-alto">
+              <span class="t-label">ALTO</span>
+              <span class="t-range">55 o más vehículos</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Avenida principal -->
+        <div class="via-card">
+          <div class="via-card-head">
+            <div class="via-card-icon" style="background:#FEF3C7;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="18" rx="2"/>
+                <line x1="7"  y1="3" x2="7"  y2="21" stroke-dasharray="3 3"/>
+                <line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="3 3"/>
+                <line x1="17" y1="3" x2="17" y2="21" stroke-dasharray="3 3"/>
+              </svg>
+            </div>
+            <div>
+              <div class="via-card-name">Avenida principal</div>
+              <div class="via-card-sub">5 o más carriles</div>
+            </div>
+          </div>
+          <div class="via-card-meta">
+            <div class="via-meta-row"><span>Carriles</span><span>5+</span></div>
+            <div class="via-meta-row"><span>Ancho estimado</span><span>16.25 m o más</span></div>
+            <div class="via-meta-row"><span>Uso típico</span><span>Avenidas de alto flujo</span></div>
+          </div>
+          <div class="via-thresholds">
+            <div class="via-threshold t-bajo">
+              <span class="t-label">BAJO</span>
+              <span class="t-range">0 – 39 vehículos</span>
+            </div>
+            <div class="via-threshold t-moderado">
+              <span class="t-label">MODERADO</span>
+              <span class="t-range">40 – 79 vehículos</span>
+            </div>
+            <div class="via-threshold t-alto">
+              <span class="t-label">ALTO</span>
+              <span class="t-range">80 o más vehículos</span>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /via-grid -->
+    </div><!-- /info-block -->
+
+    <!-- ② NIVELES DE TRÁFICO -->
+    <div class="info-block">
+      <div class="info-block-tag">Sección 2</div>
+      <div class="info-block-title">Niveles de tráfico</div>
+      <div class="levels-grid">
+
+        <div class="level-card lc-bajo">
+          <div class="level-card-icon lc-bajo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
+          </div>
+          <div class="level-name">BAJO</div>
+          <div class="level-desc">Pocos vehículos en circulación. La vía está despejada y el flujo es fluido sin congestión visible. Condiciones ideales para la movilidad.</div>
+        </div>
+
+        <div class="level-card lc-mod">
+          <div class="level-card-icon lc-mod">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
+          </div>
+          <div class="level-name">MODERADO</div>
+          <div class="level-desc">Actividad vehicular constante pero sin saturación. La vía está en uso normal. Puede haber pequeñas demoras en horas pico.</div>
+        </div>
+
+        <div class="level-card lc-alto">
+          <div class="level-card-icon lc-alto">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
+          </div>
+          <div class="level-name">ALTO</div>
+          <div class="level-desc">Alta demanda vehicular. Posible congestión y reducción de velocidades. Se recomienda revisar señalización y flujo en intersecciones.</div>
+        </div>
+
+      </div>
+      <p style="margin-top:14px;font-size:12.5px;color:var(--muted);">
+        * Los umbrales se calculan sobre el <strong>total de vehículos detectados</strong> en el video, no sobre vehículos por minuto, para que videos cortos no inflen artificialmente el nivel.
+      </p>
+    </div>
+
+    <!-- ③ IOV -->
+    <div class="info-block">
+      <div class="info-block-tag">Sección 3</div>
+      <div class="info-block-title">Índice de Ocupación de la Vía (IOV)</div>
+      <div class="iov-layout">
+
+        <div class="iov-desc">
+          <h4>¿Qué mide el IOV?</h4>
+          <p>El IOV no cuenta vehículos de forma igual: pondera cada uno según el impacto real que tiene sobre la vía. Un camión ocupa más espacio, pesa más y desgasta más el asfalto que una motocicleta.</p>
+          <div class="iov-formula">IOV = Σ (cantidad × peso) ÷ duración del video</div>
+          <p>El resultado refleja la <strong>carga real sobre la infraestructura</strong>, no solo el volumen de tráfico. Un video con 10 camiones puede tener un IOV mayor que uno con 30 autos.</p>
+          <h4 style="margin-top:16px;">¿Cómo interpretar el nivel?</h4>
+          <p>El nivel del IOV (BAJO / MODERADO / ALTO) también se ajusta al número de carriles, igual que el nivel de tráfico general, para que la comparación tenga contexto.</p>
+        </div>
+
+        <div class="iov-table-card">
+          <div class="iov-table-head">Peso por clase vehicular</div>
+          <div class="iov-row">
+            <div class="iov-class">
+              <div class="iov-dot" style="background:#10B981;"></div>
+              Motocicleta
+            </div>
+            <div class="iov-peso" style="color:#059669;">× 0.5</div>
+          </div>
+          <div class="iov-row">
+            <div class="iov-class">
+              <div class="iov-dot" style="background:#3B82F6;"></div>
+              Automóvil
+            </div>
+            <div class="iov-peso" style="color:#2563EB;">× 1.0</div>
+          </div>
+          <div class="iov-row">
+            <div class="iov-class">
+              <div class="iov-dot" style="background:#F59E0B;"></div>
+              Bus
+            </div>
+            <div class="iov-peso" style="color:#D97706;">× 2.5</div>
+          </div>
+          <div class="iov-row">
+            <div class="iov-class">
+              <div class="iov-dot" style="background:#EF4444;"></div>
+              Camión
+            </div>
+            <div class="iov-peso" style="color:#DC2626;">× 3.0</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ④ PREDICCIÓN -->
+    <div class="info-block">
+      <div class="info-block-tag">Sección 4</div>
+      <div class="info-block-title">Predicción de flujo</div>
+      <div class="pred-layout">
+
+        <div class="pred-card">
+          <h4>¿Cómo funciona la predicción?</h4>
+          <p>SmartFlow aplica una <strong>regresión lineal simple</strong> sobre la serie temporal de detecciones (vehículos por segundo). Con esa tendencia estima cuántos vehículos podrían pasar en los próximos 5 minutos si el patrón se mantiene constante.</p>
+        </div>
+
+        <div class="pred-warn">
+          <h4>⚠ Limitaciones a tener en cuenta</h4>
+          <p>Con videos cortos (&lt;30 seg) la estimación puede no ser representativa. El modelo no considera semáforos, horas pico, condiciones climáticas ni eventos externos. Úsala como referencia, no como dato definitivo.</p>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ⑤ CÓMO USAR -->
+    <div class="info-block">
+      <div class="info-block-tag">Sección 5</div>
+      <div class="info-block-title">Cómo usar SmartFlow</div>
+      <div class="steps-grid">
+
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <div class="step-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+              <path d="M10 10l2-2 2 2M12 8v5"/>
+            </svg>
+          </div>
+          <h4>Sube el video</h4>
+          <p>Arrastra o selecciona un archivo MP4, AVI, MOV o MKV de hasta 500 MB.</p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <div class="step-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/>
+              <line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/>
+              <line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+            </svg>
+          </div>
+          <h4>Llena el formulario</h4>
+          <p>Indica el nombre de la vía, la localidad, la fecha y hora, y el número de carriles.</p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <div class="step-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 3 19 12 5 21 5 3"/>
+            </svg>
+          </div>
+          <h4>Analiza</h4>
+          <p>Haz clic en "Analizar video". YOLOv8 procesará cada frame y contará los vehículos en tiempo real.</p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">4</div>
+          <div class="step-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+            </svg>
+          </div>
+          <h4>Espera</h4>
+          <p>El procesamiento puede tardar según la duración del video. Verás el conteo actualizarse en vivo.</p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">5</div>
+          <div class="step-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+          </div>
+          <h4>Descarga</h4>
+          <p>Obtén el reporte PDF completo y el archivo Excel con los datos por segundo.</p>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /info-screen -->
+
+  <footer>SmartFlow · Detección vehicular con YOLOv8 &amp; ByteTrack</footer>
+
+  <script>
+    let currentJobId    = null;
+    let pollInterval    = null;
+    let elapsedInterval = null;
+
+    const dropZone     = document.getElementById('drop-zone');
+    const fileInput    = document.getElementById('file-input');
+    const fileNameEl   = document.getElementById('file-name');
+    const analyzeBtn   = document.getElementById('analyze-btn');
+    const uploadScreen = document.getElementById('upload-screen');
+    const procScreen   = document.getElementById('processing-screen');
+
+    setDatetimeMax();   // establece max=ahora al cargar la página
+
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault(); dropZone.classList.remove('dragover');
+      const f = e.dataTransfer.files[0]; if (f) setFile(f);
+    });
+    fileInput.addEventListener('change', () => { if (fileInput.files[0]) setFile(fileInput.files[0]); });
+
+    function setFile(file) {
+      fileNameEl.textContent = file.name;
+      analyzeBtn._file       = file;
+      checkFormReady();
+    }
+
+    // ── Fecha: fijar max al momento actual ──────────────────────────────────
+    function setDatetimeMax() {
+      const now    = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      const local  = new Date(now - offset);
+      document.getElementById('fecha-hora').max = local.toISOString().slice(0, 16);
+    }
+
+    function validateFecha() {
+      const input = document.getElementById('fecha-hora');
+      const err   = document.getElementById('fecha-error');
+      const now   = new Date();
+      const sel   = new Date(input.value);
+      if (input.value && sel > now) {
+        err.classList.add('visible');
+        input.value = '';          // limpia el valor inválido
+      } else {
+        err.classList.remove('visible');
+      }
+      checkFormReady();
+    }
+
+    // ── Carriles ────────────────────────────────────────────────────────────
+    function changeLanes(delta) {
+      const el = document.getElementById('num-carriles');
+      const v  = Math.min(5, Math.max(1, (parseInt(el.value) || 1) + delta));
+      el.value = v;
+      updateLaneBadge();
+    }
+
+    function updateLaneBadge() {
+      const el    = document.getElementById('num-carriles');
+      const n     = parseInt(el.value);
+      const err   = document.getElementById('lane-error');
+      const badge = document.getElementById('lane-badge');
+
+      if (isNaN(n) || n < 1 || n > 5) {
+        err.classList.add('visible');
+        badge.textContent = '—';
+        badge.className   = 'lane-badge';
+        checkFormReady();
+        return;
+      }
+      err.classList.remove('visible');
+
+      if (n <= 2) {
+        badge.textContent = 'Calle local';
+        badge.className   = 'lane-badge local';
+      } else if (n <= 4) {
+        badge.textContent = 'Vía principal';
+        badge.className   = 'lane-badge principal';
+      } else {
+        badge.textContent = 'Avenida principal';
+        badge.className   = 'lane-badge avenida';
+      }
+      checkFormReady();
+    }
+
+    function checkFormReady() {
+      const file      = analyzeBtn._file;
+      const nombre    = document.getElementById('nombre-via').value.trim();
+      const localidad = document.getElementById('localidad').value;
+      const fechaHora = document.getElementById('fecha-hora').value;
+      const n         = parseInt(document.getElementById('num-carriles').value);
+      const lanesOk   = !isNaN(n) && n >= 1 && n <= 5;
+      const fechaErr  = document.getElementById('fecha-error').classList.contains('visible');
+      analyzeBtn.disabled = !(file && nombre && localidad && fechaHora && lanesOk && !fechaErr);
+    }
+
+    function startAnalysis() {
+      const file = analyzeBtn._file;
+      if (!file) return;
+
+      uploadScreen.style.display = 'none';
+      procScreen.classList.add('visible');
+
+      document.getElementById('video-filename').textContent = file.name;
+
+      const startTime = Date.now();
+      elapsedInterval = setInterval(() => {
+        const s = Math.round((Date.now() - startTime) / 1000);
+        document.getElementById('elapsed-txt').textContent = `${s}s`;
+        document.getElementById('progress-eta').textContent = `${s}s`;
+      }, 1000);
+
+      const msgs = [
+        'Cargando modelo YOLOv8...', 'Procesando frames...',
+        'Detectando vehículos...', 'Clasificando clases...',
+        'Calculando métricas...', 'Generando gráficas...',
+      ];
+      let mi = 0;
+      const msgInt = setInterval(() => {
+        mi = (mi + 1) % msgs.length;
+        document.getElementById('status-msg-small').textContent = msgs[mi];
+      }, 4000);
+
+      const fd = new FormData();
+      fd.append('video',        file);
+      fd.append('num_carriles', Math.min(5, Math.max(1, parseInt(document.getElementById('num-carriles').value) || 1)));
+      fd.append('nombre_via',   document.getElementById('nombre-via').value.trim());
+      fd.append('localidad',    document.getElementById('localidad').value);
+      fd.append('fecha_hora',   document.getElementById('fecha-hora').value);
+      fetch('/upload', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) { showError(data.error, msgInt); return; }
+          currentJobId = data.job_id;
+          // Apuntar el img al stream MJPEG del servidor
+          document.getElementById('video-preview').src = `/stream/${data.job_id}`;
+          pollInterval = setInterval(() => pollStatus(msgInt), 2000);
+        })
+        .catch(() => showError('Error al subir el archivo', msgInt));
+    }
+
+    function pollStatus(msgInt) {
+      if (!currentJobId) return;
+      fetch(`/status/${currentJobId}`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.conteo) updateConteo(data.conteo, data.total || 0);
+          if (data.status === 'listo') {
+            clearInterval(pollInterval); clearInterval(msgInt);
+            showResult(currentJobId, data);
+          } else if (data.status === 'error') {
+            clearInterval(pollInterval); clearInterval(msgInt);
+            showError(data.error || 'Error durante el procesamiento', null);
+          }
+        });
+    }
+
+    function updateConteo(conteo, total) {
+      const clases = ['car', 'motorcycle', 'truck'];
+      const max = Math.max(...clases.map(c => conteo[c] || 0), 1);
+      clases.forEach(c => {
+        document.getElementById(`cnt-${c}`).textContent = conteo[c] || 0;
+        document.getElementById(`bar-${c}`).style.width = `${((conteo[c] || 0) / max) * 100}%`;
+      });
+      document.getElementById('cnt-total').textContent = total;
+    }
+
+    function showResult(jobId, data) {
+      clearInterval(elapsedInterval);
+      document.getElementById('progress-bar').classList.add('done');
+      document.getElementById('progress-label-txt').textContent = 'Completado';
+      document.getElementById('status-dot').className = 'dot done';
+      document.getElementById('panel-status').textContent = 'Análisis completado';
+      document.getElementById('status-msg-small').textContent =
+        `${data.total} vehículos detectados · Nivel ${data.nivel}`;
+      if (data.conteo) updateConteo(data.conteo, data.total);
+      const rs = document.getElementById('result-section');
+      rs.classList.add('visible');
+      document.getElementById('result-badge').className = 'result-badge success';
+      document.getElementById('result-msg').textContent = `Nivel de tráfico: ${data.nivel}`;
+      document.getElementById('dl-pdf').href   = `/download/${jobId}/pdf`;
+      document.getElementById('dl-excel').href = `/download/${jobId}/excel`;
+    }
+
+    function showError(msg, msgInt) {
+      if (msgInt) clearInterval(msgInt);
+      clearInterval(elapsedInterval);
+      document.getElementById('progress-bar').classList.add('done');
+      document.getElementById('status-dot').className = 'dot error';
+      document.getElementById('panel-status').textContent = 'Error';
+      const rs = document.getElementById('result-section');
+      rs.classList.add('visible');
+      document.getElementById('result-badge').className = 'result-badge error';
+      document.getElementById('result-msg').textContent = msg;
+      document.getElementById('dl-pdf').style.display   = 'none';
+      document.getElementById('dl-excel').style.display = 'none';
+    }
+
+    function showInfo() {
+      uploadScreen.style.display  = 'none';
+      procScreen.classList.remove('visible');
+      document.getElementById('info-screen').classList.add('visible');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function hideInfo() {
+      document.getElementById('info-screen').classList.remove('visible');
+      uploadScreen.style.display = 'block';
+    }
+
+    function resetUI() {
+      currentJobId = null;
+      fileInput.value = ''; fileNameEl.textContent = '';
+      analyzeBtn.disabled = true; analyzeBtn._file = null;
+      document.getElementById('nombre-via').value  = '';
+      document.getElementById('localidad').value   = '';
+      document.getElementById('fecha-hora').value  = '';
+      document.getElementById('num-carriles').value = '2';
+      document.getElementById('lane-error').classList.remove('visible');
+      document.getElementById('fecha-error').classList.remove('visible');
+      setDatetimeMax();
+      updateLaneBadge();
+      procScreen.classList.remove('visible');
+      uploadScreen.style.display = 'block';
+      document.getElementById('progress-bar').classList.remove('done');
+      document.getElementById('result-section').classList.remove('visible');
+      document.getElementById('status-dot').className = 'dot processing';
+      document.getElementById('cnt-car').textContent = '0';
+      document.getElementById('cnt-motorcycle').textContent = '0';
+      document.getElementById('cnt-truck').textContent = '0';
+      document.getElementById('cnt-total').textContent = '0';
+      ['car','motorcycle','truck'].forEach(c =>
+        document.getElementById(`bar-${c}`).style.width = '0%');
+      document.getElementById('dl-pdf').style.display   = '';
+      document.getElementById('dl-excel').style.display = '';
+      document.getElementById('video-preview').src = '';
+      document.getElementById('elapsed-txt').textContent = '0s';
+      document.getElementById('progress-eta').textContent = '—';
+      document.getElementById('panel-status').textContent = 'Analizando video...';
+      document.getElementById('progress-label-txt').textContent = 'Procesando';
+      document.getElementById('status-msg-small').textContent = 'Procesando frames...';
+    }
+  </script>
+</body>
+</html>
